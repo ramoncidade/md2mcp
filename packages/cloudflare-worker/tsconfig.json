@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "lib": ["ES2023"],
+    "types": ["@cloudflare/workers-types"],
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "references": [
+    { "path": "../mcp-core" }
+  ],
+  "include": ["src/**/*.ts"]
+}

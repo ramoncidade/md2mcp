@@ -3,5 +3,6 @@ dist/
 coverage/
 .wrangler/
 .dev.vars
+*.tsbuildinfo
 *.log
 .DS_Store

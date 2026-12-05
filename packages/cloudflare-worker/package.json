@@ -1,0 +1,19 @@
+{
+  "name": "@md2mcp/cloudflare-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "wrangler dev --local"
+  },
+  "dependencies": {
+    "@md2mcp/mcp-core": "0.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "wrangler": "^4.171.0"
+  }
+}
