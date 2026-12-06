@@ -1,6 +1,6 @@
 {
   "name": "md2mcp",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -13,8 +13,12 @@
     "typecheck": "tsc --build --noEmit",
     "build": "tsc --build",
     "test": "vitest run",
-    "test:core": "vitest run packages/mcp-core",
+    "test:core": "vitest run packages/core packages/cli packages/site packages/mcp-core",
     "test:worker": "vitest run packages/cloudflare-worker",
+    "docs:validate": "node packages/cli/dist/bin.js validate --root .",
+    "docs:build": "node packages/cli/dist/bin.js build --root .",
+    "deploy:dry-run": "node scripts/deploy-cloudflare.mjs --dry-run --env preview",
+    "smoke:mcp": "node scripts/smoke-test-mcp.mjs",
     "dev:worker": "npm --workspace @md2mcp/cloudflare-worker run dev"
   },
   "devDependencies": {

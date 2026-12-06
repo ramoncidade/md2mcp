@@ -1,0 +1,26 @@
+version: 1
+project:
+  name: md2mcp Documentation
+  description: Architecture, ADRs, configuration contracts, and deployment guides for md2mcp.
+  defaultLang: en
+  version: 0.1.0
+source:
+  root: .
+  include:
+    - README.md
+    - SECURITY.md
+    - docs/**/*.md
+  exclude:
+    - fixtures/**
+    - packages/**
+output:
+  dir: dist/md2mcp
+site:
+  basePath: /
+  repositoryUrl: https://github.com/ramoncidade/md2mcp
+mcp:
+  serverName: md2mcp-docs
+  uriPrefix: md2mcp://docs/
+validation:
+  failOnBrokenLinks: true
+  failOnEmptyDocuments: false
