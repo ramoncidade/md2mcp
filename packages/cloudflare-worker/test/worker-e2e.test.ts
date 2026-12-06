@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -222,5 +223,35 @@ describe("Cloudflare Worker E2E with real ASSETS binding and MCP Client (workerd
     expect(allowedCors.headers.get("access-control-allow-origin")).toBe(
       "https://docs.example.com"
     );
+  });
+
+  it("passes the post-deploy scripts/smoke-test-mcp.mjs against live workerd", () => {
+    const smokeScript = path.resolve(
+      __dirname,
+      "../../../scripts/smoke-test-mcp.mjs"
+    );
+    const output = execFileSync(
+      process.execPath,
+      [
+        smokeScript,
+        "--url",
+        `${baseUrl}/mcp`,
+        "--expected-build-hash",
+        expectedBuildHash,
+        "--query",
+        "architecture",
+      ],
+      { encoding: "utf8" }
+    );
+    const parsed = JSON.parse(output) as {
+      ok: boolean;
+      buildHash: string;
+      resourcesCount: number;
+      toolsCount: number;
+    };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.buildHash).toBe(expectedBuildHash);
+    expect(parsed.resourcesCount).toBe(4);
+    expect(parsed.toolsCount).toBe(4);
   });
 });

@@ -1,0 +1,134 @@
+name: Deploy Docs & MCP (Cloudflare)
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target deployment environment
+        required: true
+        default: preview
+        type: choice
+        options:
+          - preview
+          - production
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    outputs:
+      build_hash: ${{ steps.build-docs.outputs.build_hash }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Build deterministic docs artifacts and static site
+        id: build-docs
+        run: |
+          BUILD_JSON=$(node packages/cli/dist/bin.js build --root . --json)
+          echo "$BUILD_JSON"
+          BUILD_HASH=$(node -e "const d = JSON.parse(process.argv[1]); console.log(d.buildHash);" "$BUILD_JSON")
+          echo "build_hash=$BUILD_HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Upload built artifacts and site bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: md2mcp-dist
+          path: dist/md2mcp
+          retention-days: 7
+
+  deploy-preview:
+    needs: build-and-test
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'preview')
+    runs-on: ubuntu-latest
+    environment: preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: md2mcp-dist
+          path: dist/md2mcp
+
+      - name: Deploy Preview Worker + Pages (Cloudflare)
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_WORKER_NAME: ${{ vars.CLOUDFLARE_WORKER_NAME || 'md2mcp-docs-mcp' }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || '' }}
+          CLOUDFLARE_PAGES_BRANCH: ${{ github.head_ref || 'preview' }}
+          ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS || '' }}
+        run: node scripts/deploy-cloudflare.mjs --env preview
+
+      - name: Post-deploy MCP smoke test (Preview)
+        if: env.PREVIEW_MCP_URL != ''
+        env:
+          PREVIEW_MCP_URL: ${{ vars.PREVIEW_MCP_URL || '' }}
+        run: >-
+          node scripts/smoke-test-mcp.mjs
+          --url "$PREVIEW_MCP_URL"
+          --expected-build-hash "${{ needs.build-and-test.outputs.build_hash }}"
+
+  deploy-production:
+    needs: build-and-test
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: md2mcp-dist
+          path: dist/md2mcp
+
+      - name: Deploy Production Worker + Pages (Cloudflare)
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_WORKER_NAME: ${{ vars.CLOUDFLARE_WORKER_NAME || 'md2mcp-docs-mcp' }}
+          CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || '' }}
+          ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS || '' }}
+        run: node scripts/deploy-cloudflare.mjs --env production
+
+      - name: Post-deploy MCP smoke test (Production)
+        if: env.PRODUCTION_MCP_URL != ''
+        env:
+          PRODUCTION_MCP_URL: ${{ vars.PRODUCTION_MCP_URL || '' }}
+        run: >-
+          node scripts/smoke-test-mcp.mjs
+          --url "$PRODUCTION_MCP_URL"
+          --expected-build-hash "${{ needs.build-and-test.outputs.build_hash }}"
