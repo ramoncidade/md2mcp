@@ -1,11 +1,14 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import type { ArtifactReader } from "../ports/artifact-reader.js";
-import { createSpikeMcpServer, type SpikeMcpServerOptions } from "./server.js";
+import {
+  ArtifactStoreError,
+  type ArtifactReader,
+} from "../ports/artifact-reader.js";
+import { createMcpDocsServer, type McpDocsServerOptions } from "./server.js";
 
-export interface PortableMcpHttpHandlerOptions extends SpikeMcpServerOptions {
+export interface PortableMcpHttpHandlerOptions extends McpDocsServerOptions {
   /**
    * Maximum allowed request body size in bytes for JSON-RPC POST requests.
-   * Defaults to 64 KiB, well above read-only MCP tool/resource queries.
+   * Defaults to 64 KiB.
    */
   readonly maxRequestBodySize?: number;
 }
@@ -29,6 +32,7 @@ function jsonRpcErrorResponse(
       headers: {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
         ...extraHeaders,
       },
     }
@@ -37,10 +41,8 @@ function jsonRpcErrorResponse(
 
 /**
  * Creates a runtime-agnostic Web Standard HTTP handler (`Request -> Promise<Response>`)
- * implementing stateless MCP Streamable HTTP (`enableJsonResponse: true`).
- *
- * Compatible with Cloudflare Workers, Node.js (via Web Fetch adapter / Hono / Undici),
- * Deno, and Bun without changing any domain or tool logic.
+ * implementing stateless MCP Streamable HTTP (`enableJsonResponse: true`) with
+ * versioned ETag headers and controlled error sanitization.
  */
 export function createPortableMcpHttpHandler(
   reader: ArtifactReader,
@@ -51,8 +53,6 @@ export function createPortableMcpHttpHandler(
 
   return async (request: Request): Promise<Response> => {
     if (request.method !== "POST") {
-      // Per MCP Streamable HTTP spec, returning 405 on GET informs clients that
-      // this stateless server does not offer server-initiated SSE streams.
       return jsonRpcErrorResponse(
         405,
         -32000,
@@ -66,10 +66,15 @@ export function createPortableMcpHttpHandler(
       maxRequestBodySize,
     });
 
-    let server: Awaited<ReturnType<typeof createSpikeMcpServer>> | undefined;
+    let server:
+      | Awaited<ReturnType<typeof createMcpDocsServer>>["server"]
+      | undefined;
 
     try {
-      server = await createSpikeMcpServer(reader, options);
+      const created = await createMcpDocsServer(reader, options);
+      server = created.server;
+      const buildHash = created.manifest.buildHash;
+
       await server.connect(transport);
       const response = await transport.handleRequest(request);
 
@@ -78,13 +83,22 @@ export function createPortableMcpHttpHandler(
         headers.set("Cache-Control", "no-store");
       }
       headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("ETag", `"md2mcp-${buildHash.slice(0, 16)}"`);
+      headers.set("X-Md2Mcp-Build-Hash", buildHash);
 
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
         headers,
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof ArtifactStoreError) {
+        return jsonRpcErrorResponse(
+          503,
+          -32002,
+          "Documentation artifacts are currently unavailable or invalid."
+        );
+      }
       return jsonRpcErrorResponse(500, -32603, "Internal server error");
     } finally {
       await transport.close().catch(() => {});
