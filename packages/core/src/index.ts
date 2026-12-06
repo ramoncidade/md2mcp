@@ -52,3 +52,16 @@ export {
   type DiscoveredFile,
   type DiscoveryResult,
 } from "./ingestion/discover.js";
+export * from "./artifacts/index.js";
+export {
+  extractMarkdownStructure,
+  type ExtractedMarkdownStructure,
+} from "./build/markdown.js";
+export {
+  buildArtifacts,
+  validateProject,
+  type BuildPipelineOptions,
+  type BuildPipelineResult,
+  type PreparedDocument,
+  type ValidationPipelineResult,
+} from "./build/pipeline.js";
