@@ -1,9 +1,10 @@
+import { existsSync, lstatSync } from "node:fs";
 import path from "node:path";
 import MarkdownIt from "markdown-it";
 import type { Md2McpDiagnostic } from "../diagnostics.js";
 import { resolveContainedPath, toPosixRelativePath } from "../security/paths.js";
 
-export type ReferenceKind = "external" | "anchor" | "document" | "asset";
+export type ReferenceKind = "external" | "anchor" | "document" | "asset" | "directory";
 
 export interface ExtractedReference {
   readonly kind: ReferenceKind;
@@ -178,6 +179,45 @@ export function extractReferences(
         });
       } else {
         const ext = path.posix.extname(containment.relativePosix).toLowerCase();
+        if (
+          !isImage &&
+          !ext &&
+          existsSync(containment.resolved) &&
+          lstatSync(containment.resolved).isDirectory()
+        ) {
+          // Directory link inside workspace root (e.g., `[examples/](examples/)`):
+          // resolve to contained README.md / index.md if present, else classify as directory link.
+          const readmeCandidate = path.posix.join(containment.relativePosix, "README.md");
+          const indexCandidate = path.posix.join(containment.relativePosix, "index.md");
+          if (existsSync(path.join(containment.resolved, "README.md"))) {
+            references.push({
+              kind: "document",
+              rawTarget: trimmed,
+              resolvedPath: readmeCandidate,
+              ...(fragment ? { fragment } : {}),
+              isImage: false,
+              line,
+            });
+          } else if (existsSync(path.join(containment.resolved, "index.md"))) {
+            references.push({
+              kind: "document",
+              rawTarget: trimmed,
+              resolvedPath: indexCandidate,
+              ...(fragment ? { fragment } : {}),
+              isImage: false,
+              line,
+            });
+          } else {
+            references.push({
+              kind: "directory",
+              rawTarget: trimmed,
+              resolvedPath: containment.relativePosix,
+              isImage: false,
+              line,
+            });
+          }
+          continue;
+        }
         if (!ext || !allowedExtSet.has(ext)) {
           diagnostics.push({
             severity: "error",

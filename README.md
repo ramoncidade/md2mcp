@@ -118,6 +118,8 @@ const docs = await client.callTool({
 - [MCP Streamable HTTP Transport & Client Compatibility](docs/mcp-transport-protocol.md)
 - [Portable Runtime Adapters Guide](docs/runtime-adapters.md)
 - [Deployment, Operations, Rollback, and Free-Tier Limits](docs/deployment-and-operations.md)
+- [Adopting md2mcp in Another Markdown Repository](docs/adoption-guide.md)
+- [ArchView Pilot Integration Report (Issue #8)](docs/pilots/archview-pilot-report.md)
 - [Security Policy](SECURITY.md)
 
 ## Quotas, Costs, and Security
