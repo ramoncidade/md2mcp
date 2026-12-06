@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import {
   mkdirSync,
   mkdtempSync,
@@ -6,6 +7,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+
+const execFileAsync = promisify(execFile);
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -225,12 +228,12 @@ describe("Cloudflare Worker E2E with real ASSETS binding and MCP Client (workerd
     );
   });
 
-  it("passes the post-deploy scripts/smoke-test-mcp.mjs against live workerd", () => {
+  it("passes the post-deploy scripts/smoke-test-mcp.mjs against live workerd", async () => {
     const smokeScript = path.resolve(
       __dirname,
       "../../../scripts/smoke-test-mcp.mjs"
     );
-    const output = execFileSync(
+    const { stdout: output } = await execFileAsync(
       process.execPath,
       [
         smokeScript,

@@ -222,6 +222,34 @@ describe("Reference extraction and link security", () => {
     expect(codes).toContain("PATH_TRAVERSAL");
     expect(codes).toContain("DISALLOWED_ASSET_EXTENSION");
   });
+
+  it("classifies contained directory links without failing as disallowed assets", () => {
+    const root = createTempWorkspace();
+    mkdirSync(path.join(root, "docs/examples"), { recursive: true });
+    mkdirSync(path.join(root, "docs/guides"), { recursive: true });
+    writeFileSync(path.join(root, "docs/guides/README.md"), "# Guides\n");
+
+    const md = "See [Examples](./examples/) and [Guides](./guides/).\n";
+    const result = extractReferences(md, "docs/README.md", root, 1, [".json"]);
+
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.references).toEqual([
+      {
+        kind: "directory",
+        rawTarget: "./examples/",
+        resolvedPath: "docs/examples",
+        isImage: false,
+        line: 1,
+      },
+      {
+        kind: "document",
+        rawTarget: "./guides/",
+        resolvedPath: "docs/guides/README.md",
+        isImage: false,
+        line: 1,
+      },
+    ]);
+  });
 });
 
 describe("Secure workspace discovery", () => {
