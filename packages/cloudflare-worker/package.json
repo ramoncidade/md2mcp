@@ -9,6 +9,7 @@
     "dev": "wrangler dev --local"
   },
   "dependencies": {
+    "@md2mcp/core": "0.1.0",
     "@md2mcp/mcp-core": "0.1.0"
   },
   "devDependencies": {

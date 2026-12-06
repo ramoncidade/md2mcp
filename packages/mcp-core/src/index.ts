@@ -1,20 +1,20 @@
 export {
+  ArtifactStoreError,
   InMemoryArtifactReader,
   isValidDocumentId,
   isValidDocumentUri,
   type ArtifactReader,
-  type SpikeDocumentMetadata,
-  type SpikeDocumentRecord,
-  type SpikeManifestSummary,
 } from "./ports/artifact-reader.js";
 export {
-  createSpikeArtifactReader,
-  SPIKE_BUILD_VERSION,
-  SPIKE_DOCUMENTS,
+  createFixtureArtifactReader,
+  DEFAULT_FIXTURE_DOCUMENTS,
+  DEFAULT_FIXTURE_MANIFEST,
+  SPIKE_BUILD_HASH,
 } from "./fixtures/spike-artifacts.js";
 export {
-  createSpikeMcpServer,
-  type SpikeMcpServerOptions,
+  CATALOG_RESOURCE_URI,
+  createMcpDocsServer,
+  type McpDocsServerOptions,
 } from "./mcp/server.js";
 export {
   createPortableMcpHttpHandler,
