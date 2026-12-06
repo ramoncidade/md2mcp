@@ -17,6 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@md2mcp/core": "0.1.0"
+    "@md2mcp/core": "0.1.0",
+    "@md2mcp/site": "0.1.0"
   }
 }
