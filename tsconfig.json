@@ -1,6 +1,7 @@
 {
   "files": [],
   "references": [
+    { "path": "./packages/core" },
     { "path": "./packages/mcp-core" },
     { "path": "./packages/cloudflare-worker" }
   ]

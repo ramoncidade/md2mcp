@@ -1,0 +1,10 @@
+version: 1
+project:
+  name: Minimal Example Docs
+  description: Minimal repository demonstrating zero-complexity md2mcp onboarding.
+source:
+  include:
+    - README.md
+    - docs/**/*.md
+  exclude:
+    - docs/internal/**
