@@ -1,9 +1,11 @@
+import path from "node:path";
 import {
   buildArtifacts,
   formatDiagnostic,
   validateProject,
   type Md2McpDiagnostic,
 } from "@md2mcp/core";
+import { generateStaticSite } from "@md2mcp/site";
 
 export interface CliIo {
   readonly stdout: (message: string) => void;
@@ -20,12 +22,13 @@ const USAGE_TEXT = [
   "",
   "Usage:",
   "  md2mcp validate [--root <dir>] [--config <path>] [--json]",
-  "  md2mcp build    [--root <dir>] [--config <path>] [--out <dir>] [--json]",
+  "  md2mcp build    [--root <dir>] [--config <path>] [--out <dir>] [--no-site] [--json]",
   "",
   "Options:",
   "  --root <dir>     Workspace root directory (default: current directory)",
   "  --config <path>  Relative path to md2mcp.yml / md2mcp.json inside workspace",
   "  --out <dir>      Relative output directory override inside workspace",
+  "  --no-site        Skip generating the static documentation site",
   "  --json           Emit structured JSON output",
   "  -h, --help       Show this help text",
 ].join("\n");
@@ -35,6 +38,7 @@ interface ParsedArgs {
   readonly root: string;
   readonly config?: string;
   readonly out?: string;
+  readonly noSite: boolean;
   readonly json: boolean;
   readonly help: boolean;
   readonly error?: string;
@@ -45,6 +49,7 @@ function parseCliArgs(argv: readonly string[]): ParsedArgs {
   let root = process.cwd();
   let config: string | undefined;
   let out: string | undefined;
+  let noSite = false;
   let json = false;
   let help = false;
 
@@ -58,10 +63,14 @@ function parseCliArgs(argv: readonly string[]): ParsedArgs {
       json = true;
       continue;
     }
+    if (arg === "--no-site") {
+      noSite = true;
+      continue;
+    }
     if (arg === "--root") {
       const value = argv[++i];
       if (!value) {
-        return { root, json, help, error: "Missing value for --root" };
+        return { root, noSite, json, help, error: "Missing value for --root" };
       }
       root = value;
       continue;
@@ -69,7 +78,7 @@ function parseCliArgs(argv: readonly string[]): ParsedArgs {
     if (arg === "--config") {
       const value = argv[++i];
       if (!value) {
-        return { root, json, help, error: "Missing value for --config" };
+        return { root, noSite, json, help, error: "Missing value for --config" };
       }
       config = value;
       continue;
@@ -77,18 +86,24 @@ function parseCliArgs(argv: readonly string[]): ParsedArgs {
     if (arg === "--out") {
       const value = argv[++i];
       if (!value) {
-        return { root, json, help, error: "Missing value for --out" };
+        return { root, noSite, json, help, error: "Missing value for --out" };
       }
       out = value;
       continue;
     }
     if (arg.startsWith("-")) {
-      return { root, json, help, error: `Unknown option: ${arg}` };
+      return { root, noSite, json, help, error: `Unknown option: ${arg}` };
     }
     if (!command) {
       command = arg;
     } else {
-      return { root, json, help, error: `Unexpected positional argument: ${arg}` };
+      return {
+        root,
+        noSite,
+        json,
+        help,
+        error: `Unexpected positional argument: ${arg}`,
+      };
     }
   }
 
@@ -97,6 +112,7 @@ function parseCliArgs(argv: readonly string[]): ParsedArgs {
     root,
     ...(config ? { config } : {}),
     ...(out ? { out } : {}),
+    noSite,
     json,
     help,
   };
@@ -134,7 +150,9 @@ export function runCli(
   }
 
   if (parsed.command !== "validate" && parsed.command !== "build") {
-    io.stderr(`Unknown command: '${parsed.command}'. Expected 'validate' or 'build'.`);
+    io.stderr(
+      `Unknown command: '${parsed.command}'. Expected 'validate' or 'build'.`
+    );
     return 2;
   }
 
@@ -173,6 +191,18 @@ export function runCli(
   }
 
   const result = buildArtifacts(pipelineOptions);
+  let siteDir: string | null = null;
+  let pagesGenerated = 0;
+
+  if (result.ok && result.config && result.artifactsDir && !parsed.noSite) {
+    const generated = generateStaticSite(
+      result.artifactsDir,
+      path.join(result.config.output.absoluteDir, "site")
+    );
+    siteDir = generated.siteDir;
+    pagesGenerated = generated.pagesGenerated;
+  }
+
   if (parsed.json) {
     io.stdout(
       JSON.stringify(
@@ -180,6 +210,8 @@ export function runCli(
           command: "build",
           ok: result.ok,
           artifactsDir: result.artifactsDir ?? null,
+          siteDir,
+          pagesGenerated,
           buildHash: result.manifest?.buildHash ?? null,
           documents: result.manifest?.stats.totalDocuments ?? 0,
           assets: result.manifest?.stats.totalAssets ?? 0,
@@ -192,8 +224,11 @@ export function runCli(
   } else {
     emitDiagnostics(result.diagnostics, io);
     if (result.ok && result.manifest && result.artifactsDir) {
+      const siteSummary = siteDir
+        ? ` + static site (${pagesGenerated} pages -> ${siteDir})`
+        : "";
       io.stdout(
-        `Build succeeded: ${result.manifest.stats.totalDocuments} documents, ${result.manifest.stats.totalAssets} assets -> ${result.artifactsDir} (buildHash: ${result.manifest.buildHash.slice(0, 12)})`
+        `Build succeeded: ${result.manifest.stats.totalDocuments} documents, ${result.manifest.stats.totalAssets} assets -> ${result.artifactsDir}${siteSummary} (buildHash: ${result.manifest.buildHash.slice(0, 12)})`
       );
     }
   }
