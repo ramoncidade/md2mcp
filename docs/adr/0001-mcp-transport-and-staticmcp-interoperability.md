@@ -1,6 +1,6 @@
 # ADR-0001: MCP Transport, Runtime Portability, and StaticMCP Interoperability
 
-- **Status:** Proposed (Issue #2 validation complete; awaiting PR review)
+- **Status:** Accepted (approved and merged via PR #9)
 - **Date:** 2026-12-04
 - **Epic:** [#1](https://github.com/ramoncidade/md2mcp/issues/1)
 - **Task:** [#2](https://github.com/ramoncidade/md2mcp/issues/2)

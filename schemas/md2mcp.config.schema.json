@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ramoncidade/md2mcp/schemas/md2mcp.config.schema.json",
+  "title": "md2mcp Configuration",
+  "description": "Declarative, non-executable configuration contract for publishing Markdown documentation with md2mcp.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "default": 1,
+      "description": "Configuration schema version."
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable documentation project name."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Short description displayed in the static site and MCP server metadata."
+        },
+        "defaultLang": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+          "default": "en",
+          "description": "Default BCP-47 language tag for documents without frontmatter lang."
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64,
+          "default": "1.0.0",
+          "description": "Default documentation version when omitted in document frontmatter."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "default": ".",
+          "description": "Relative path inside the workspace where Markdown discovery starts. Path traversal outside the workspace is rejected."
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 1,
+          "maxItems": 100,
+          "default": ["**/*.md"],
+          "description": "POSIX glob patterns relative to source.root to include."
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "maxItems": 200,
+          "default": [],
+          "description": "Additional POSIX glob patterns to exclude. Mandatory security excludes are always enforced."
+        },
+        "allowSymlinksWithinRoot": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether symlinks pointing strictly inside the allowed root may be followed. Escaping symlinks are always rejected."
+        },
+        "defaultVisibility": {
+          "type": "string",
+          "enum": ["public", "internal", "draft"],
+          "default": "public",
+          "description": "Default visibility for documents without a frontmatter visibility field."
+        },
+        "allowedAssetExtensions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\.[a-z0-9]{1,10}$"
+          },
+          "maxItems": 50,
+          "default": [
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".gif",
+            ".webp",
+            ".svg",
+            ".pdf",
+            ".txt",
+            ".json",
+            ".yaml",
+            ".yml"
+          ],
+          "description": "Allowlist of relative static asset/attachment extensions referenced from Markdown."
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "default": "dist/md2mcp",
+          "description": "Output directory inside the workspace for generated artifacts and static site."
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "basePath": {
+          "type": "string",
+          "pattern": "^/(?:[a-zA-Z0-9._-]+/)*$",
+          "default": "/",
+          "description": "Base URL path for the static site (must start and end with '/')."
+        },
+        "mcpEndpointUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 512,
+          "description": "Optional public MCP endpoint URL displayed in site documentation for agent onboarding."
+        },
+        "repositoryUrl": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 512,
+          "description": "Optional source repository URL."
+        }
+      }
+    },
+    "mcp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "serverName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9][a-z0-9._-]*$",
+          "default": "md2mcp-docs",
+          "description": "MCP server implementation name reported during initialize."
+        },
+        "uriPrefix": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9+.-]*://[a-z0-9._-]+/(?:[a-z0-9._-]+/)*$",
+          "default": "md2mcp://docs/",
+          "description": "Canonical URI prefix for published document Resources."
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxDocumentBytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 5242880,
+          "default": 524288,
+          "description": "Maximum allowed size in bytes for a single Markdown file (default 512 KiB)."
+        },
+        "maxAssetBytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 26214400,
+          "default": 2097152,
+          "description": "Maximum allowed size in bytes for a single referenced static attachment (default 2 MiB)."
+        },
+        "maxDocuments": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000,
+          "default": 2000,
+          "description": "Maximum number of Markdown documents ingested in a single build."
+        }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "failOnBrokenLinks": {
+          "type": "boolean",
+          "default": true,
+          "description": "Fail validate/build when internal relative Markdown links or referenced assets cannot be resolved."
+        },
+        "failOnEmptyDocuments": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fail validate/build when a Markdown document has empty body content (otherwise emits warning)."
+        }
+      }
+    }
+  }
+}
